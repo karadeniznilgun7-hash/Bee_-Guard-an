@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0"/>
+    <title>🐝 Arı Muhafız ULTRA - Pro Edition</title>
+    <script src="crazygames.com"></script>
+    <style>
+        *{ margin:0; padding:0; box-sizing:border-box; }
+        body{ overflow:hidden; font-family: system-ui, sans-serif; background:#87ceeb; user-select:none; touch-action:none; }
+        #hud { position:fixed; top:10px; left:0; right:0; display:flex; justify-content:center; gap:10px; z-index:20; pointer-events:none; }
+        .pill { background:rgba(255,255,255,0.9); padding:8px 15px; border-radius:20px; font-weight:bold; box-shadow:0 4px 6px rgba(0,0,0,0.1); pointer-events:auto; }
+        #game { width:100vw; height:100vh; position:relative; background:linear-gradient(#87ceeb, #dfffd6); overflow:hidden; }
+        #bee { position:absolute; font-size:60px; left:50%; top:70%; transform:translate(-50%,-50%); z-index:10; transition: transform 0.1s; pointer-events:none; }
+        #flower { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); font-size:80px; z-index:2; }
+        .enemy { position:absolute; font-size:45px; z-index:5; }
+        #mainMenu { position:fixed; inset:0; background:rgba(0,0,0,0.7); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:1000; color:white; }
+        .menu-card { background:white; color:#333; padding:40px; border-radius:30px; text-align:center; box-shadow:0 20px 0 #fbbf24; }
+        .btn { padding:15px 40px; border:none; border-radius:50px; font-size:24px; font-weight:bold; cursor:pointer; margin:10px; transition:0.2s; }
+        .btn-play { background:#4CAF50; color:white; }
+        .btn-shop { background:#ffb300; color:white; }
+        #shopPanel { position:fixed; inset:0; background:#1a1a1a; color:white; display:none; flex-direction:column; padding:20px; z-index:1100; }
+        .skin-item { background:#333; padding:15px; margin:10px 0; border-radius:15px; display:flex; justify-content:space-between; align-items:center; }
+        #comboText { position:fixed; top:30%; left:50%; transform:translate(-50%,-50%); font-size:50px; color:#ffeb3b; font-weight:bold; text-shadow:2px 2px 10px rgba(0,0,0,0.5); opacity:0; pointer-events:none; z-index:100; }
+    </style>
+</head>
+<body>
+    <div id="hud">
+        <div class="pill">🏆 <span id="scoreDisp">0</span></div>
+        <div class="pill">💰 <span id="coinDisp">0</span></div>
+        <div class="pill">❤️ <span id="lifeDisp">3</span></div>
+    </div>
+    <div id="comboText">COMBO!</div>
+    <div id="mainMenu">
+        <div class="menu-card">
+            <h1 style="font-size:40px; margin-bottom:10px;">🐝 ARI MUHAFIZ</h1>
+            <p style="margin-bottom:20px;">En Yüksek Skor: <span id="bestDisp">0</span></p>
+            <button class="btn btn-play" onclick="requestMidroll()">OYUNA BAŞLA</button><br>
+            <button class="btn btn-shop" onclick="toggleShop(true)">MARKET</button>
+        </div>
+    </div>
+    <div id="shopPanel">
+        <h2 style="text-align:center; margin:20px;">ARICI MARKETİ</h2>
+        <div id="skinList" style="flex:1; overflow-y:auto;"></div>
+        <button class="btn" style="background:#ff4444; color:white;" onclick="requestRewardedAd()">🎬 +50 COIN (REKLAM)</button>
+        <button class="btn" style="background:#666; color:white;" onclick="toggleShop(false)">KAPAT</button>
+    </div>
+    <div id="game">
+        <div id="bee">🐝</div>
+        <div id="flower">🌸</div>
+    </div>
+<script>
+let score = 0, coins = parseInt(localStorage.getItem("beeCoins")||0);
+let life = 3, level = 1, gameActive = false, combo = 0, lastKill = 0;
+let currentSkin = localStorage.getItem("beeSkin") || "🐝";
+let ownedSkins = JSON.parse(localStorage.getItem("ownedSkins") || '["🐝"]');
+const skins = [{emoji: "🐝", price: 0}, {emoji: "🐞", price: 100}, {emoji: "🦋", price: 300}, {emoji: "🛸", price: 1000}];
+const bee = document.getElementById("bee"), game = document.getElementById("game");
+bee.innerText = currentSkin;
+let crazySDK = null;
+window.addEventListener("DOMContentLoaded", () => { if(window.CrazyGames) crazySDK = window.CrazyGames.SDK; });
+function requestMidroll() { if(crazySDK) { crazySDK.ad.requestAd('midroll', { adStarted: () => {}, adFinished: () => startGame(), adError: () => startGame() }); } else { startGame(); } }
+function requestRewardedAd() { if(crazySDK) { crazySDK.ad.requestAd('rewarded', { adFinished: () => { coins += 50; updateUI(); renderSkins(); }, adError: () => alert("Reklam yüklenemedi.") }); } else { alert("SDK Modu Aktif (Yayında çalışır)"); } }
+function startGame() { document.getElementById("mainMenu").style.display = "none"; score = 0; life = 3; level = 1; gameActive = true; updateUI(); if(crazySDK) crazySDK.game.gameplayStart(); }
+let lastX = window.innerWidth / 2;
+const moveBee = (e) => { if(!gameActive) return; let x = e.touches ? e.touches[0].clientX : e.clientX; let y = e.touches ? e.touches[0].clientY : e.clientY; let tilt = (x - lastX) * 4; bee.style.left = x + "px"; bee.style.top = y + "px"; bee.style.transform = `translate(-50%, -50%) rotate(${Math.min(Math.max(tilt, -40), 40)}deg)`; lastX = x; };
+game.addEventListener("mousemove", moveBee); game.addEventListener("touchmove", moveBee);
+function spawnEnemy() { if(!gameActive) return; const enemy = document.createElement("div"); enemy.className = "enemy"; const types = ["🐜","🕷️","🪰","🦟"]; enemy.innerText = types[Math.floor(Math.random()*types.length)]; enemy.style.left = Math.random() * (window.innerWidth - 50) + "px"; enemy.style.top = "-60px"; game.appendChild(enemy); let speed = 2 + (level * 0.5); let interval = setInterval(() => { if(!gameActive) { enemy.remove(); clearInterval(interval); return; } let top = parseFloat(enemy.style.top); enemy.style.top = (top + speed) + "px"; let b = bee.getBoundingClientRect(), e = enemy.getBoundingClientRect(); if(b.left < e.right && b.right > e.left && b.top < e.bottom && b.bottom > e.top) { enemy.remove(); clearInterval(interval); onEnemyKill(); } if(top > window.innerHeight - 110) { enemy.remove(); clearInterval(interval); life--; updateUI(); if(life <= 0) gameOver(); } }, 20); }
+function onEnemyKill() { let now = Date.now(); if(now - lastKill < 1000) combo++; else combo = 1; lastKill = now; score += combo; coins += combo; if(score > level * 20) level++; if(combo > 1) showCombo(); updateUI(); }
+function updateUI() { document.getElementById("scoreDisp").innerText = score; document.getElementById("coinDisp").innerText = coins; document.getElementById("lifeDisp").innerText = life; document.getElementById("bestDisp").innerText = localStorage.getItem("beeBest") || 0; localStorage.setItem("beeCoins", coins); }
+function showCombo() { const ct = document.getElementById("comboText"); ct.innerText = combo + "x COMBO!"; ct.style.opacity = 1; setTimeout(() => ct.style.opacity = 0, 500); }
+function gameOver() { gameActive = false; if(crazySDK) crazySDK.game.gameplayStop(); let best = localStorage.getItem("beeBest") || 0; if(score > best) localStorage.setItem("beeBest", score); alert("OYUN BİTTİ!\nSkor: " + score); document.getElementById("mainMenu").style.display = "flex"; }
+function toggleShop(open) { document.getElementById("shopPanel").style.display = open ? "flex" : "none"; if(open) renderSkins(); }
+function renderSkins() { const list = document.getElementById("skinList"); list.innerHTML = ""; skins.forEach(s => { const isOwned = ownedSkins.includes(s.emoji); list.innerHTML += `<div class="skin-item"><span style="font-size:30px;">${s.emoji}</span><button class="btn" style="background:${isOwned ? '#4CAF50':'#2196F3'}" onclick="buySkin('${s.emoji}', ${s.price})">${isOwned ? (currentSkin==s.emoji?'SEÇİLİ':'SEÇ') : '💰 '+s.price}</button></div>`; }); }
+function buySkin(emoji, price) { if(ownedSkins.includes(emoji)) { currentSkin = emoji; bee.innerText = emoji; localStorage.setItem("beeSkin", emoji); } else if(coins >= price) { coins -= price; ownedSkins.push(emoji); localStorage.setItem("ownedSkins", JSON.stringify(ownedSkins)); currentSkin = emoji; bee.innerText = emoji; updateUI(); } renderSkins(); }
+setInterval(spawnEnemy, 1000); updateUI();
+</script>
+</body>
+</html>
